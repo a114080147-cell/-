@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BeatBox - 霓虹音樂節奏遊戲</title>
+    <!-- 引入 Tailwind CSS 與 Google 字型 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', 'Orbitron', sans-serif;
+            background-color: #0d0e15;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* 霓虹發光效果 */
+        .neon-text-pink {
+            text-shadow: 0 0 5px #f43f5e, 0 0 15px #f43f5e;
+        }
+        .neon-text-blue {
+            text-shadow: 0 0 5px #06b6d4, 0 0 15px #06b6d4;
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 10px #f43f5e, inset 0 0 10px #f43f5e;
+            border-color: #f43f5e;
+        }
+        .neon-border-blue {
+            box-shadow: 0 0 10px #06b6d4, inset 0 0 10px #06b6d4;
+            border-color: #06b6d4;
+        }
+        /* 軌道發光 */
+        .lane-glow {
+            background: linear-gradient(to top, rgba(244, 63, 94, 0.15), transparent);
+        }
+        /* 移除行動裝置點擊藍色高亮 */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="text-white flex items-center justify-center min-h-screen p-2 md:p-4">
+
+    <!-- 主遊戲容器 -->
+    <div id="game-container" class="relative w-full max-w-md h-[92vh] max-h-[800px] bg-[#12131e] rounded-3xl border border-gray-800 overflow-hidden flex flex-col justify-between shadow-2xl">
+        
+        <!-- ================= START SCREEN (開始畫面) ================= -->
+        <div id="start-screen" class="absolute inset-0 bg-[#0d0e15]/95 z-30 flex flex-col items-center justify-center p-6 text-center">
+            <div class="mb-8">
+                <h1 class="orbitron text-5xl md:text-6xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-cyan-400 mb-2">BEATBOX</h1>
+                <p class="text-xs md:text-sm text-cyan-400 tracking-widest orbitron uppercase">Neon Rhythm Simulator</p>
+            </div>
+
+            <!-- 說明面板 -->
+            <div class="bg-gray-900/80 border border-gray-800 p-5 rounded-2xl w-full max-w-xs mb-8 text-left space-y-3 text-sm">
+                <h3 class="text-pink-500 font-bold mb-1 border-b border-gray-800 pb-1">遊戲說明：</h3>
+                <p>🎵 藍色與粉色方塊會從底部往上移動。</p>
+                <p>🎯 在方塊抵達頂端<b>「判定線」</b>時，按下對應按鍵！</p>
+                <p>🎹 鍵盤對應：<span class="text-cyan-400 font-bold">A、S、K、L</span></p>
+                <p>📱 手機玩家：直接點擊底部的軌道按鈕！</p>
+            </div>
+
+            <button id="btn-start" class="neon-border-pink border-2 bg-transparent text-pink-500 px-8 py-3 rounded-full text-lg font-black tracking-widest hover:bg-pink-500 hover:text-white transition duration-300 transform hover:scale-105 active:scale-95 orbitron">
+                START GAME
+            </button>
+        </div>
+
+        <!-- ================= COUNTDOWN OVERLAY (倒數畫面) ================= -->
+        <div id="countdown-overlay" class="hidden absolute inset-0 bg-black/80 z-20 flex items-center justify-center">
+            <div id="countdown-text" class="orbitron text-8xl font-black text-pink-500 neon-text-pink animate-ping">3</div>
+        </div>
+
+        <!-- ================= RESULT SCREEN (結算畫面) ================= -->
+        <div id="result-screen" class="hidden absolute inset-0 bg-[#0d0e15]/98 z-30 flex flex-col items-center justify-center p-6 text-center">
+            <h2 class="orbitron text-3xl font-black text-cyan-400 mb-6 neon-text-blue">STAGE CLEAR</h2>
+            
+            <!-- 評級 (S, A, B, C, F) -->
+            <div id="result-rank" class="orbitron text-8xl font-black text-pink-500 neon-text-pink mb-6 scale-110">S</div>
+            
+            <!-- 分數統計 -->
+            <div class="w-full max-w-xs bg-gray-900/60 border border-gray-800 rounded-2xl p-4 mb-8 space-y-2 text-sm md:text-base">
+                <div class="flex justify-between">
+                    <span class="text-gray-400">總得分 Score:</span>
+                    <span id="res-score" class="orbitron font-bold text-white">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-400">最高連擊 Max Combo:</span>
+                    <span id="res-combo" class="orbitron font-bold text-yellow-400">0</span>
+                </div>
+                <div class="flex justify-between border-t border-gray-800 pt-2 text-emerald-400">
+                    <span>Perfect:</span>
+                    <span id="res-perfect" class="orbitron">0</span>
+                </div>
+                <div class="flex justify-between text-cyan-400">
+                    <span>Good:</span>
+                    <span id="res-good" class="orbitron">0</span>
+                </div>
+                <div class="flex justify-between text-red-500">
+                    <span>Miss:</span>
+                    <span id="res-miss" class="orbitron">0</span>
+                </div>
+            </div>
+
+            <button id="btn-restart" class="neon-border-blue border-2 bg-transparent text-cyan-400 px-8 py-3 rounded-full text-lg font-black tracking-widest hover:bg-cyan-500 hover:text-white transition duration-300 transform hover:scale-105 active:scale-95 orbitron">
+                PLAY AGAIN
+            </button>
+        </div>
+
+        <!-- ================= HUD (資訊欄) ================= -->
+        <div class="flex justify-between items-center px-6 py-4 border-b border-gray-900/60 bg-gray-950/40 z-10">
+            <div>
+                <span class="text-[10px] text-gray-500 block uppercase tracking-wider orbitron">Score</span>
+                <span id="hud-score" class="orbitron text-2xl font-black text-cyan-400 neon-text-blue">000000</span>
+            </div>
+            <div class="text-center">
+                <span id="hud-combo-label" class="text-[10px] text-gray-500 block uppercase tracking-wider orbitron">Combo</span>
+                <span id="hud-combo" class="orbitron text-3xl font-black text-pink-500 neon-text-pink scale-75 transition-all">0</span>
+            </div>
+        </div>
+
+        <!-- ================= PLAYING CANVAS AREA (遊戲畫布) ================= -->
+        <div class="relative flex-grow w-full bg-gradient-to-b from-[#0a0b12] to-[#12131e] overflow-hidden">
+            
+            <!-- 判定文字回饋 (PERFECT / GOOD / MISS) -->
+            <div id="judgment-popup" class="absolute top-[25%] left-1/2 transform -translate-x-1/2 pointer-events-none z-10 transition-all duration-100 ease-out opacity-0 scale-75 text-center">
+                <div id="judgment-text" class="orbitron text-3xl font-extrabold italic tracking-wider">PERFECT</div>
+            </div>
+
+            <!-- 主 Canvas 繪圖區 -->
+            <canvas id="game-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- ================= TOUCH PANEL (手機按鍵與鍵盤提示) ================= -->
+        <div class="grid grid-cols-4 gap-2 p-4 bg-gray-950/80 border-t border-gray-900 z-10">
+            <!-- 鍵盤 A / 軌道 1 -->
+            <button id="key-0" class="flex flex-col items-center justify-center py-4 bg-gray-900/50 border border-gray-800 rounded-2xl active:bg-rose-500/20 active:border-rose-500 transition-colors duration-75">
+                <span class="orbitron text-xl font-black text-rose-500">A</span>
+                <span class="text-[9px] text-gray-500 uppercase mt-0.5">Track 1</span>
+            </button>
+            <!-- 鍵盤 S / 軌道 2 -->
+            <button id="key-1" class="flex flex-col items-center justify-center py-4 bg-gray-900/50 border border-gray-800 rounded-2xl active:bg-cyan-500/20 active:border-cyan-500 transition-colors duration-75">
+                <span class="orbitron text-xl font-black text-cyan-500">S</span>
+                <span class="text-[9px] text-gray-500 uppercase mt-0.5">Track 2</span>
+            </button>
+            <!-- 鍵盤 K / 軌道 3 -->
+            <button id="key-2" class="flex flex-col items-center justify-center py-4 bg-gray-900/50 border border-gray-800 rounded-2xl active:bg-cyan-500/20 active:border-cyan-500 transition-colors duration-75">
+                <span class="orbitron text-xl font-black text-cyan-500">K</span>
+                <span class="text-[9px] text-gray-500 uppercase mt-0.5">Track 3</span>
+            </button>
+            <!-- 鍵盤 L / 軌道 4 -->
+            <button id="key-3" class="flex flex-col items-center justify-center py-4 bg-gray-900/50 border border-gray-800 rounded-2xl active:bg-rose-500/20 active:border-rose-500 transition-colors duration-75">
+                <span class="orbitron text-xl font-black text-rose-500">L</span>
+                <span class="text-[9px] text-gray-500 uppercase mt-0.5">Track 4</span>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- ================= JAVASCRIPT GAME ENGINE ================= -->
+    <script>
+        // --- 音訊生成引擎 (使用 Web Audio API，無需外載音檔) ---
+        class SoundGenerator {
+            constructor() {
+                this.ctx = null;
+                this.isPlaying = false;
+                this.notes = [];
+                this.tempo = 120; // BPM
+                this.secondsPerBeat = 60 / this.tempo;
+                this.schedulerTimer = null;
+                this.nextNoteTime = 0;
+                this.currentBeat = 0;
+                this.songDuration = 25; // 歌曲總長度 (秒)
+                this.onSongEnded = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            // 產生打擊成功音效
+            playHitSound(isPerfect) {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                const now = this.ctx.currentTime;
+                if (isPerfect) {
+                    // Perfect 音效：明亮的雙和弦
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now); // A5
+                    osc.frequency.exponentialRampToValueAtTime(1760, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else {
+                    // Good 音效：中等短音
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, now); // A4
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                }
+            }
+
+            // 產生 Miss 音效
+            playMissSound() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                const now = this.ctx.currentTime;
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.15);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            // 合成背景電子重低音/鼓點
+            playBeat(time, isMainBeat) {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'sine';
+                // 模擬大鼓 Kick
+                osc.frequency.setValueAtTime(isMainBeat ? 130 : 90, time);
+                osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.2);
+                
+                gain.gain.setValueAtTime(isMainBeat ? 0.3 : 0.15, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + 0.25);
+
+                osc.start(time);
+                osc.stop(time + 0.25);
+
+                // 加上一點點高頻的 Hi-hat (沙沙聲)
+                if (isMainBeat) {
+                    const noise = this.ctx.createBufferSource();
+                    const noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.05, this.ctx.sampleRate);
+                    const output = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < noiseBuffer.length; i++) {
+                        output[i] = Math.random() * 2 - 1;
+                    }
+                    noise.buffer = noiseBuffer;
+
+                    const noiseFilter = this.ctx.createBiquadFilter();
+                    noiseFilter.type = 'highpass';
+                    noiseFilter.frequency.value = 7000;
+
+                    const noiseGain = this.ctx.createGain();
+                    noiseGain.gain.setValueAtTime(0.05, time);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.01, time + 0.05);
+
+                    noise.connect(noiseFilter);
+                    noiseFilter.connect(noiseGain);
+                    noiseGain.connect(this.ctx.destination);
+
+                    noise.start(time);
+                    noise.stop(time + 0.05);
+                }
+            }
+
+            // 合成旋律音符 (帶有極簡復古科技感)
+            playMelody(time, noteIndex) {
+                if (!this.ctx) return;
+                const pentatonic = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25]; // C 和弦五聲音階
+                const freq = pentatonic[noteIndex % pentatonic.length];
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, time);
+
+                // 微幅抖音效果
+                osc.frequency.setValueAtTime(freq, time);
+                osc.frequency.linearRampToValueAtTime(freq + 5, time + 0.1);
+                osc.frequency.linearRampToValueAtTime(freq - 5, time + 0.2);
+
+                gain.gain.setValueAtTime(0.12, time);
+                gain.gain.exponentialRampToValueAtTime(0.01, time + 0.3);
+
+                osc.start(time);
+                osc.stop(time + 0.35);
+            }
+
+            startMusic(onProgress, onEnded) {
+                this.init();
+                this.isPlaying = true;
+                this.onSongEnded = onEnded;
+                this.nextNoteTime = this.ctx.currentTime + 0.2;
+                this.currentBeat = 0;
+                
+                const startTime = this.ctx.currentTime;
+
+                const schedule = () => {
+                    if (!this.isPlaying) return;
+
+                    // 確保排程超前安排音訊
+                    while (this.nextNoteTime < this.ctx.currentTime + 0.1) {
+                        const songPlayTime = this.nextNoteTime - startTime;
+
+                        // 判斷樂曲結束
+                        if (songPlayTime >= this.songDuration) {
+                            this.stopMusic();
+                            if (this.onSongEnded) this.onSongEnded();
+                            return;
+                        }
+
+                        // 1. 播放背景節奏 (1拍一次 Kick，2拍一次 Hi-hat 大鼓)
+                        const isMainBeat = this.currentBeat % 2 === 0;
+                        this.playBeat(this.nextNoteTime, isMainBeat);
+
+                        // 2. 隨機生成動態旋律並回傳給遊戲當作「音符譜面」
+                        // 讓節奏遊戲音符跟旋律完美結合
+                        const track = Math.floor(Math.random() * 4);
+                        // 只在特定拍點產生旋律與遊戲方塊
+                        if (this.currentBeat % 2 === 0 || (this.currentBeat % 4 === 3 && Math.random() > 0.4)) {
+                            this.playMelody(this.nextNoteTime, this.currentBeat);
+                            // 呼叫回呼函數，通知遊戲引擎產生音符方塊
+                            onProgress(songPlayTime, track);
+                        }
+
+                        this.nextNoteTime += this.secondsPerBeat / 2; // 八分音符間隔
+                        this.currentBeat++;
+                    }
+                    this.schedulerTimer = setTimeout(schedule, 25);
+                };
+
+                schedule();
+            }
+
+            stopMusic() {
+                this.isPlaying = false;
+                if (this.schedulerTimer) clearTimeout(this.schedulerTimer);
+            }
+        }
+
+        // --- 遊戲主程式引擎 ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // 音樂控制器
+        const sound = new SoundGenerator();
+
+        // 遊戲核心數據
+        let isPlaying = false;
+        let score = 0;
+        let combo = 0;
+        let maxCombo = 0;
+        let perfectCount = 0;
+        let goodCount = 0;
+        let missCount = 0;
+
+        let notes = [];         // 當前畫面上的音符
+        let particles = [];     // 打擊成功時的噴發粒子
+        let gameStartTime = 0;  // 遊戲實際開始的時間戳
+        let trackFlash = [0, 0, 0, 0]; // 每個軌道被點擊時的閃爍亮度時間
+        
+        // 四條軌道的對應按鍵與代表霓虹色
+        const trackKeys = ['KeyA', 'KeyS', 'KeyK', 'KeyL'];
+        const trackColors = [
+            '#f43f5e', // Rose Pink
+            '#06b6d4', // Cyan Blue
+            '#06b6d4', // Cyan Blue
+            '#f43f5e'  // Rose Pink
+        ];
+
+        // 參數與物理設定
+        const NOTE_SPEED = 300;     // 音符移動速度 (每秒幾像素)
+        const JUDGMENT_Y = 60;      // 判定線距離頂部 Y 座標 (像素)
+        const HIT_WINDOW_PERFECT = 35; // 毫秒判定
+        const HIT_WINDOW_GOOD = 85;
+
+        // 畫布自適應縮放
+        function resizeCanvas() {
+            const rect = canvas.parentNode.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- 類別定義 ---
+        
+        // 音符 (方塊)
+        class Note {
+            constructor(spawnTime, track) {
+                this.spawnTime = spawnTime; // 音符應該被敲擊的樂曲秒數
+                this.track = track;
+                this.hit = false;
+                this.missed = false;
+            }
+
+            // 根據目前樂曲播放時間，計算音符在 Canvas 上的 Y 座標
+            // 音符是由底部往上升至頂部 (JUDGMENT_Y)
+            getY(currentTime) {
+                const timeDiff = this.spawnTime - currentTime;
+                // 當 timeDiff 為 0 時，剛好在判定線上
+                // 當 timeDiff > 0 時，代表方塊還在下面
+                return JUDGMENT_Y + timeDiff * NOTE_SPEED;
+            }
+
+            draw(currentTime) {
+                if (this.hit) return;
+                const y = this.getY(currentTime);
+                const trackWidth = canvas.width / 4;
+                const x = this.track * trackWidth + trackWidth / 2;
+                
+                // 繪製霓虹圓角方塊
+                const size = Math.min(trackWidth * 0.7, 36);
+                
+                ctx.save();
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = trackColors[this.track];
+                ctx.fillStyle = trackColors[this.track];
+                
+                // 圓角矩形
+                ctx.beginPath();
+                ctx.roundRect(x - size / 2, y - 8, size, 16, 6);
+                ctx.fill();
+
+                // 亮色核心
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.roundRect(x - size * 0.4, y - 4, size * 0.8, 8, 3);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // 打擊噴砂粒子
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 8;
+                this.vy = (Math.random() - 0.5) * 8 - 2; // 稍微往上噴
+                this.life = 1.0;
+                this.color = color;
+                this.size = Math.random() * 4 + 2;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1; // 重力
+                this.life -= 0.04;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // 建立打擊成功視覺噴發
+        class HitFlasher {
+            constructor(track, color) {
+                this.track = track;
+                this.color = color;
+                this.life = 1.0;
+            }
+            update() {
+                this.life -= 0.08;
+            }
+            draw() {
+                if (this.life <= 0) return;
+                const trackWidth = canvas.width / 4;
+                const x = this.track * trackWidth;
+
+                ctx.save();
+                // 繪製軌道擊中發光背景
+                ctx.globalAlpha = this.life * 0.15;
+                const grad = ctx.createLinearGradient(0, JUDGMENT_Y, 0, canvas.height);
+                grad.addColorStop(0, this.color);
+                grad.addColorStop(1, 'transparent');
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, JUDGMENT_Y, trackWidth, canvas.height - JUDGMENT_Y);
+
+                // 判定線上的亮點光圈
+                ctx.globalAlpha = this.life;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = this.color;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(x + trackWidth / 2, JUDGMENT_Y, 20, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+        let hitFlashers = [];
+
+        // --- 遊戲邏輯與繪圖主迴圈 ---
+        function gameLoop() {
+            if (!isPlaying) return;
+
+            // 計算目前音樂撥放秒數
+            const audioCurrentTime = sound.ctx ? sound.ctx.currentTime - gameStartTime : 0;
+
+            // 1. 清空畫布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 2. 繪製軌道分割線與點擊回饋背景
+            const trackWidth = canvas.width / 4;
+            for (let i = 0; i < 4; i++) {
+                const x = i * trackWidth;
+                
+                // 點擊軌道時的微量底色閃爍
+                if (trackFlash[i] > 0) {
+                    ctx.fillStyle = `rgba(255, 255, 255, ${trackFlash[i] * 0.05})`;
+                    ctx.fillRect(x, 0, trackWidth, canvas.height);
+                    trackFlash[i] -= 0.1; // 漸淡
+                }
+
+                // 分割線
+                if (i > 0) {
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
+                    ctx.stroke();
+                }
+            }
+
+            // 3. 繪製判定線
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, JUDGMENT_Y);
+            ctx.lineTo(canvas.width, JUDGMENT_Y);
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. 更新並繪製點擊發光與粒子
+            hitFlashers = hitFlashers.filter(f => {
+                f.update();
+                f.draw();
+                return f.life > 0;
+            });
+
+            particles = particles.filter(p => {
+                p.update();
+                p.draw();
+                return p.life > 0;
+            });
+
+            // 5. 更新並繪製所有音符方塊
+            notes.forEach(note => {
+                const y = note.getY(audioCurrentTime);
+
+                // 如果方塊已經超出頂部判定線太多 (代表玩家 Miss 沒按到)
+                if (!note.hit && !note.missed && y < JUDGMENT_Y - 40) {
+                    note.missed = true;
+                    sound.playMissSound();
+                    triggerMiss();
+                }
+
+                note.draw(audioCurrentTime);
+            });
+
+            // 清理已無效的音符
+            notes = notes.filter(n => !n.hit && n.getY(audioCurrentTime) > -50);
+
+            // 遞迴呼叫
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- 判定處理邏輯 ---
+
+        // 當玩家按下對應軌道按鍵時觸發
+        function triggerHit(track) {
+            if (!isPlaying) return;
+            trackFlash[track] = 1.0; // 啟動軌道發光
+
+            const audioCurrentTime = sound.ctx ? sound.ctx.currentTime - gameStartTime : 0;
+            
+            // 尋找該軌道上最靠近判定線、且還沒被擊中的音符
+            let closestNote = null;
+            let minDiff = Infinity;
+
+            notes.forEach(note => {
+                if (note.track === track && !note.hit && !note.missed) {
+                    const diff = Math.abs(note.spawnTime - audioCurrentTime);
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closestNote = note;
+                    }
+                }
+            });
+
+            // 若有找到音符，且在 Good 範圍內
+            if (closestNote && minDiff <= HIT_WINDOW_GOOD / 100) {
+                closestNote.hit = true;
+                const trackWidth = canvas.width / 4;
+                const x = track * trackWidth + trackWidth / 2;
+
+                // 新增打擊視覺回饋與粒子
+                hitFlashers.push(new HitFlasher(track, trackColors[track]));
+                for (let i = 0; i < 15; i++) {
+                    particles.push(new Particle(x, JUDGMENT_Y, trackColors[track]));
+                }
+
+                if (minDiff <= HIT_WINDOW_PERFECT / 100) {
+                    // Perfect 判定
+                    score += 100 + combo * 2; // Combo 加成
+                    combo++;
+                    perfectCount++;
+                    sound.playHitSound(true);
+                    showJudgmentPopup('PERFECT', 'text-amber-400', 'neon-text-pink');
+                } else {
+                    // Good 判定
+                    score += 50 + combo;
+                    combo++;
+                    goodCount++;
+                    sound.playHitSound(false);
+                    showJudgmentPopup('GOOD', 'text-cyan-400', 'neon-text-blue');
+                }
+                
+                if (combo > maxCombo) maxCombo = combo;
+                updateHUD();
+            }
+        }
+
+        function triggerMiss() {
+            combo = 0;
+            missCount++;
+            showJudgmentPopup('MISS', 'text-red-500', '');
+            updateHUD();
+        }
+
+        // 浮現判定字樣 (PERFECT/GOOD/MISS) 
+        let popupTimer;
+        function showJudgmentPopup(text, textColorClass, glowClass) {
+            const popup = document.getElementById('judgment-popup');
+            const pText = document.getElementById('judgment-text');
+            
+            // 重新初始化類別
+            pText.className = `orbitron text-4xl font-black italic tracking-wider ${textColorClass} ${glowClass}`;
+            pText.innerText = text;
+
+            popup.classList.remove('opacity-0', 'scale-75');
+            popup.classList.add('opacity-100', 'scale-100');
+
+            clearTimeout(popupTimer);
+            popupTimer = setTimeout(() => {
+                popup.classList.remove('opacity-100', 'scale-100');
+                popup.classList.add('opacity-0', 'scale-75');
+            }, 500);
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').innerText = String(score).padStart(6, '0');
+            
+            const comboEl = document.getElementById('hud-combo');
+            const comboLabel = document.getElementById('hud-combo-label');
+            comboEl.innerText = combo;
+
+            // 連擊效果放大與霓虹閃爍
+            if (combo > 0) {
+                comboEl.classList.remove('scale-75', 'opacity-0');
+                comboEl.classList.add('scale-110');
+                comboLabel.classList.remove('opacity-0');
+            } else {
+                comboEl.classList.add('scale-75', 'opacity-0');
+                comboLabel.classList.add('opacity-0');
+            }
+        }
+
+        // --- 遊戲流程控制 ---
+
+        function startGame() {
+            sound.init();
+            
+            // 切換視圖
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            
+            // 顯示倒數 3, 2, 1 
+            const overlay = document.getElementById('countdown-overlay');
+            const countdownText = document.getElementById('countdown-text');
+            overlay.classList.remove('hidden');
+
+            let count = 3;
+            countdownText.innerText = count;
+
+            const timer = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownText.innerText = count;
+                } else {
+                    clearInterval(timer);
+                    overlay.classList.add('hidden');
+                    
+                    // 倒數結束，正式開始遊戲
+                    runGameEngine();
+                }
+            }, 1000);
+        }
+
+        function runGameEngine() {
+            isPlaying = true;
+            score = 0;
+            combo = 0;
+            maxCombo = 0;
+            perfectCount = 0;
+            goodCount = 0;
+            missCount = 0;
+            notes = [];
+            particles = [];
+            hitFlashers = [];
+            updateHUD();
+
+            // 記錄實際開始播放樂音的當下
+            gameStartTime = sound.ctx.currentTime;
+
+            // 開始播放動態背景音，並接收即時旋律作為音符
+            sound.startMusic(
+                (songPlayTime, track) => {
+                    // 根據樂曲時間與軌道建立音符方塊
+                    notes.push(new Note(songPlayTime, track));
+                },
+                () => {
+                    // 歌曲正常播放完畢，跳轉結算
+                    endGame();
+                }
+            );
+
+            // 啟動繪圖迴圈
+            requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            sound.stopMusic();
+
+            // 計算評級 S, A, B, C, F
+            const totalNotes = perfectCount + goodCount + missCount;
+            const accuracy = totalNotes > 0 ? (perfectCount * 100 + goodCount * 50) / (totalNotes * 100) : 0;
+            
+            let rank = 'F';
+            if (accuracy >= 0.95) rank = 'S';
+            else if (accuracy >= 0.85) rank = 'A';
+            else if (accuracy >= 0.70) rank = 'B';
+            else if (accuracy >= 0.55) rank = 'C';
+
+            // 更新結算數值
+            document.getElementById('res-score').innerText = score;
+            document.getElementById('res-combo').innerText = maxCombo;
+            document.getElementById('res-perfect').innerText = perfectCount;
+            document.getElementById('res-good').innerText = goodCount;
+            document.getElementById('res-miss').innerText = missCount;
+            
+            const rankEl = document.getElementById('result-rank');
+            rankEl.innerText = rank;
+            
+            // 依照評等更換色彩
+            if (rank === 'S' || rank === 'A') {
+                rankEl.className = "orbitron text-8xl font-black text-pink-500 neon-text-pink mb-6 scale-110";
+            } else {
+                rankEl.className = "orbitron text-8xl font-black text-gray-400 mb-6 scale-110";
+            }
+
+            // 秀出結算畫面
+            document.getElementById('result-screen').classList.remove('hidden');
+        }
+
+        // --- 事件綁定 ---
+
+        // 鍵盤點擊 A, S, K, L 按鍵
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return; // 防止長按重複觸發
+            const keyMap = { 'KeyA': 0, 'KeyS': 1, 'KeyK': 2, 'KeyL': 3 };
+            const track = keyMap[e.code];
+            if (track !== undefined) {
+                // 為手機觸控按鈕加上高亮視覺
+                const btn = document.getElementById(`key-${track}`);
+                btn.classList.add('bg-cyan-500/20', 'border-cyan-500');
+                
+                triggerHit(track);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const keyMap = { 'KeyA': 0, 'KeyS': 1, 'KeyK': 2, 'KeyL': 3 };
+            const track = keyMap[e.code];
+            if (track !== undefined) {
+                const btn = document.getElementById(`key-${track}`);
+                btn.classList.remove('bg-cyan-500/20', 'border-cyan-500');
+            }
+        });
+
+        // 手機/滑鼠點擊底部虛擬按鈕
+        for (let i = 0; i < 4; i++) {
+            const btn = document.getElementById(`key-${i}`);
+            
+            // 點擊觸發
+            const startPress = (e) => {
+                e.preventDefault();
+                triggerHit(i);
+            };
+
+            btn.addEventListener('touchstart', startPress);
+            btn.addEventListener('mousedown', startPress);
+        }
+
+        // 首頁開始與結算重玩按鈕
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-restart').addEventListener('click', startGame);
+    </script>
+</body>
+</html>
